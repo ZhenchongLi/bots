@@ -39,6 +39,7 @@ from src.auth.client_auth import (
 from src.config.settings import settings
 from src.database.connection import get_db_session
 from src.database.conversation_repository import ConversationRepository
+from src.hooks import hook_manager, HookType, HookContext
 
 router = APIRouter(prefix="/v1")
 
@@ -304,7 +305,7 @@ async def create_chat_completion(
                 **({"tool_call_id": msg.tool_call_id} if msg.tool_call_id else {})
             })
         
-        # Prepare request data
+        # Prepare initial request data
         request_data = {
             "model": actual_model,
             "messages": messages,
@@ -325,11 +326,44 @@ async def create_chat_completion(
         # Remove None values
         request_data = {k: v for k, v in request_data.items() if v is not None}
         
+        # Create hooks context
+        session_id = request.headers.get("X-Session-ID") or f"auto_{request.client.host}_{int(time.time())}"
+        user_identifier = request.headers.get("X-User-ID") or request.client.host
+        
+        hook_context = HookContext(
+            request_data=request_data,
+            user_data={},  # Could be populated from database
+            session_id=session_id,
+            user_identifier=user_identifier,
+            model_config=model_config
+        )
+        
+        # Execute prepare hooks
+        logger.info("Executing prepare hooks", session_id=session_id)
+        prepare_results = await hook_manager.execute_hooks(HookType.PREPARE, hook_context)
+        
+        # Update request data from prepare hooks
+        for result in prepare_results:
+            if result.success and result.data and "request_data" in result.data:
+                request_data.update(result.data["request_data"])
+                logger.debug("Updated request data from prepare hook", hook_result=result.data)
+        
+        # Execute preprocess hooks
+        logger.info("Executing preprocess hooks", session_id=session_id)
+        preprocess_results = await hook_manager.execute_hooks(HookType.PREPROCESS, hook_context)
+        
+        # Update request data from preprocess hooks
+        for result in preprocess_results:
+            if result.success and result.data and "request_data" in result.data:
+                request_data.update(result.data["request_data"])
+                logger.debug("Updated request data from preprocess hook", hook_result=result.data)
+        
+        # Update messages from potentially modified request_data
+        if "messages" in request_data:
+            messages = request_data["messages"]
+        
         if request_obj.stream:
             # Handle streaming response
-            # Generate session info for background logging
-            session_id = request.headers.get("X-Session-ID") or f"auto_{request.client.host}_{int(time.time())}"
-            user_identifier = request.headers.get("X-User-ID") or request.client.host
             
             # Store collected content in a container that can be accessed outside the generator
             collected_content_container = {"content": ""}
