@@ -916,6 +916,139 @@ async def debug_request(url, headers, payload):
         return response
 ```
 
+## 🪝 Hooks 系统管理
+
+代理服务内置了强大的 Hooks 系统，允许您动态管理请求处理流程。
+
+### Hooks API 接口
+
+```bash
+# 获取所有 hooks 状态
+curl -H "Authorization: Bearer your-api-key-here" \
+  http://localhost:8000/v1/hooks/status
+
+# 列出特定类型的 hooks
+curl -H "Authorization: Bearer your-api-key-here" \
+  http://localhost:8000/v1/hooks/list?hook_type=prepare
+
+# 启用指定 hook
+curl -X POST -H "Authorization: Bearer your-api-key-here" \
+  http://localhost:8000/v1/hooks/enable/prompt_enhancer
+
+# 禁用指定 hook
+curl -X POST -H "Authorization: Bearer your-api-key-here" \
+  http://localhost:8000/v1/hooks/disable/prompt_enhancer
+
+# 获取 hook 详细信息
+curl -H "Authorization: Bearer your-api-key-here" \
+  http://localhost:8000/v1/hooks/info/prompt_enhancer
+
+# 获取可用的 hook 类型
+curl -H "Authorization: Bearer your-api-key-here" \
+  http://localhost:8000/v1/hooks/types
+```
+
+### 内置 Hooks
+
+- **prompt_enhancer**: 提示增强，智能优化用户输入
+- **request_preprocessor**: 请求预处理，设置默认参数
+- **context_aware**: 上下文感知，提供个性化体验
+
+### Python 客户端中使用 Hooks
+
+```python
+import httpx
+
+class HooksManager:
+    def __init__(self, base_url: str, api_key: str):
+        self.base_url = base_url.rstrip('/')
+        self.headers = {"Authorization": f"Bearer {api_key}"}
+    
+    async def get_hooks_status(self):
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                f"{self.base_url}/v1/hooks/status",
+                headers=self.headers
+            )
+            return response.json()
+    
+    async def enable_hook(self, hook_name: str):
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{self.base_url}/v1/hooks/enable/{hook_name}",
+                headers=self.headers
+            )
+            return response.json()
+    
+    async def disable_hook(self, hook_name: str):
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{self.base_url}/v1/hooks/disable/{hook_name}",
+                headers=self.headers
+            )
+            return response.json()
+
+# 使用示例
+hooks_manager = HooksManager("http://localhost:8000", "your-api-key-here")
+
+# 获取状态
+status = await hooks_manager.get_hooks_status()
+print(f"总共 {status['summary']['total_hooks']} 个 hooks")
+
+# 动态管理 hooks
+await hooks_manager.enable_hook("prompt_enhancer")
+await hooks_manager.disable_hook("context_aware")
+```
+
+### JavaScript 客户端中使用 Hooks
+
+```javascript
+class HooksManager {
+  constructor(baseURL, apiKey) {
+    this.baseURL = baseURL.replace(/\/$/, '');
+    this.headers = {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    };
+  }
+
+  async getHooksStatus() {
+    const response = await fetch(`${this.baseURL}/v1/hooks/status`, {
+      headers: this.headers
+    });
+    return await response.json();
+  }
+
+  async enableHook(hookName) {
+    const response = await fetch(`${this.baseURL}/v1/hooks/enable/${hookName}`, {
+      method: 'POST',
+      headers: this.headers
+    });
+    return await response.json();
+  }
+
+  async disableHook(hookName) {
+    const response = await fetch(`${this.baseURL}/v1/hooks/disable/${hookName}`, {
+      method: 'POST',
+      headers: this.headers
+    });
+    return await response.json();
+  }
+}
+
+// 使用示例
+const hooksManager = new HooksManager('http://localhost:8000', 'your-api-key-here');
+
+// 获取并显示 hooks 状态
+const status = await hooksManager.getHooksStatus();
+console.log(`总共 ${status.summary.total_hooks} 个 hooks`);
+console.log(`已启用 ${status.summary.enabled_hooks} 个`);
+
+// 动态管理
+await hooksManager.enableHook('prompt_enhancer');
+await hooksManager.disableHook('context_aware');
+```
+
 ## 📞 支持与反馈
 
 如果在使用过程中遇到问题：
@@ -923,8 +1056,9 @@ async def debug_request(url, headers, payload):
 1. 检查服务健康状态：`GET /health`
 2. 查看服务日志：`./logs/proxy.log`
 3. 参考 API 文档：`http://localhost:8000/docs`
-4. 提交 Issue 或联系开发团队
+4. 查看 Hooks 文档：[src/hooks/README.zh.md](../src/hooks/README.zh.md)
+5. 提交 Issue 或联系开发团队
 
 ---
 
-**🎉 恭喜！你现在已经掌握了使用 OpenAI API 统一代理服务的各种方法。开始构建你的 AI 应用吧！**
+**🎉 恭喜！你现在已经掌握了使用 OpenAI API 统一代理服务的各种方法，包括强大的 Hooks 系统管理。开始构建你的 AI 应用吧！**

@@ -32,6 +32,13 @@
 - **📦 开箱即用**: 零配置启动，自动环境隔离
 - **🔑 客户端管理**: 启动时自动检查并创建默认客户端，持久化API密钥管理
 
+### 🪝 Hooks 系统
+- **🎯 请求增强**: 智能提示增强，提高 AI 响应质量
+- **⚙️ 预处理**: 自动参数优化和请求预处理
+- **🔧 可扩展**: 支持自定义 Hook 开发和动态管理
+- **📡 API 管理**: 完整的 RESTful API 支持 Hook 状态管理
+- **🎛️ 实时控制**: 运行时动态启用/禁用 Hook 功能
+
 ## 🚀 快速开始
 
 ### 方法一：使用 UV（推荐）
@@ -223,6 +230,7 @@ ACTUAL_NAME=llama2
 - **ReDoc 文档**: http://localhost:8000/redoc
 - **客户端使用指南**: [CLIENT_USAGE_GUIDE.md](CLIENT_USAGE_GUIDE.md)
 - **对话功能指南**: [CONVERSATION_USAGE_GUIDE.md](CONVERSATION_USAGE_GUIDE.md)
+- **Hooks 系统指南**: [src/hooks/README.zh.md](src/hooks/README.zh.md)
 - **开发指南**: [CLAUDE.md](CLAUDE.md)
 
 ### 核心接口
@@ -236,6 +244,8 @@ ACTUAL_NAME=llama2
 | `/conversations/` | POST | 创建对话会话 | 支持会话管理 |
 | `/conversations/user/{user_id}` | GET | 获取用户对话列表 | 分页查询支持 |
 | `/auth/keys` | GET/POST | API 密钥管理 | 需要管理员权限 |
+| `/v1/hooks/status` | GET | 获取 Hooks 状态 | 查看所有钩子状态 |
+| `/v1/hooks/enable/{name}` | POST | 启用指定 Hook | 动态启用钩子 |
 
 ### 使用示例
 
@@ -269,6 +279,14 @@ curl http://localhost:8000/chat/completions \\
     "max_tokens": 150,
     "temperature": 0.7
   }'
+
+# Hooks 系统管理
+curl http://localhost:8000/v1/hooks/status \\
+  -H "Authorization: Bearer your-api-key"
+
+# 启用提示增强 Hook
+curl -X POST http://localhost:8000/v1/hooks/enable/prompt_enhancer \\
+  -H "Authorization: Bearer your-api-key"
 ```
 
 ## 🏗️ 项目架构
@@ -278,7 +296,8 @@ curl http://localhost:8000/chat/completions \\
 │   ├── api/               # API 路由层
 │   │   ├── proxy.py       # 代理接口实现
 │   │   ├── auth_api.py    # 认证管理接口
-│   │   └── conversation_api.py # 对话管理接口
+│   │   ├── conversation_api.py # 对话管理接口
+│   │   └── hooks_api.py   # Hooks 管理接口
 │   ├── adapters/          # 平台适配器系统
 │   │   ├── base.py        # 基础适配器类
 │   │   ├── manager.py     # 适配器管理器
@@ -286,6 +305,12 @@ curl http://localhost:8000/chat/completions \\
 │   │   └── proxy.py       # 代理适配器
 │   ├── auth/              # 认证系统
 │   │   └── client_auth.py # 客户端认证管理
+│   ├── hooks/             # Hooks 系统
+│   │   ├── base.py        # Hook 基类和接口
+│   │   ├── manager.py     # Hook 管理器
+│   │   ├── builtin.py     # 内置 Hook 实现
+│   │   ├── config.py      # Hook 配置管理
+│   │   └── README.zh.md   # Hook 系统文档
 │   ├── core/              # 核心业务逻辑
 │   │   ├── model_manager.py      # 模型管理器
 │   │   └── platform_clients.py  # 平台客户端
@@ -306,7 +331,13 @@ curl http://localhost:8000/chat/completions \\
 │   ├── test_config.py    # 配置测试
 │   ├── test_integration.py # 集成测试
 │   ├── test_model_manager.py # 模型管理测试
-│   └── test_platform_clients.py # 平台客户端测试
+│   ├── test_platform_clients.py # 平台客户端测试
+│   ├── test_hooks.py     # Hooks 系统测试
+│   ├── test_hooks_extended.py # Hooks 扩展测试
+│   ├── test_hooks_performance.py # Hooks 性能测试
+│   └── test_hooks_config.py # Hooks 配置测试
+├── examples/              # 示例代码
+│   └── hooks_demo.py     # Hooks 系统演示
 ├── data/                  # 数据文件
 ├── logs/                  # 日志文件
 ├── htmlcov/              # 测试覆盖率报告
@@ -333,11 +364,17 @@ uv run pytest
 # 运行特定测试模块
 uv run pytest tests/test_api.py
 
+# 运行 Hooks 系统测试
+uv run pytest tests/test_hooks*.py -v
+
 # 运行测试并生成覆盖率报告
 uv run pytest --cov=src --cov-report=html
 
 # 运行测试（快速模式）
 ./run_tests.sh
+
+# 运行 Hooks 演示
+uv run python examples/hooks_demo.py
 ```
 
 ### 测试环境
@@ -525,7 +562,15 @@ rm data/proxy.db && uv run python -c "from src.database.connection import init_d
 
 ## 📝 更新日志
 
-### v0.1.2 (Latest)
+### v0.1.3 (Latest)
+- 🪝 **Hooks 系统**: 全新的请求处理钩子系统，支持提示增强和请求预处理
+- 📡 **Hooks API**: 完整的 RESTful API 支持 Hook 动态管理和状态查询
+- 🎯 **智能增强**: 内置提示增强器，自动优化用户输入提高 AI 响应质量
+- ⚙️ **参数优化**: 自动请求预处理，设置最佳默认参数和验证
+- 🔧 **可扩展性**: 支持自定义 Hook 开发，灵活扩展处理逻辑
+- 📊 **完整测试**: 新增 4 个测试文件，覆盖 Hooks 系统各个方面
+
+### v0.1.2
 - 🔌 **全新适配器架构**: 实现基于插件的适配器系统，支持多平台扩展
 - 🤖 **Coze Bot v3 支持**: 完整重构 Coze 适配器，支持 v3 API 和流式响应
 - 🎯 **模型名称映射**: 支持 `bot-{ID}` 格式自动转换为 Coze Bot ID
