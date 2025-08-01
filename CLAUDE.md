@@ -4,6 +4,12 @@
 
 这是一个高性能、生产就绪的统一 AI API 代理服务，提供完全兼容 OpenAI API 的接口，支持多平台 AI 服务（OpenAI、Claude、Gemini、Azure OpenAI、Coze Bot 等）透明转发。
 
+**核心特性**：
+- 🪝 **Hooks 系统**: 可扩展的请求处理管道，支持数据准备和预处理
+- 🔄 **多平台适配**: 统一接口适配不同 AI 服务提供商
+- 📊 **智能增强**: 自动提示词增强和参数优化
+- 🔐 **认证管理**: 完整的 API 密钥和权限管理系统
+
 ## 🛠️ 开发环境要求
 
 - Python 3.9+
@@ -59,7 +65,7 @@ docker run -d -p 8000:8000 --env-file .env openai-proxy
 ### 测试架构
 项目采用完全隔离的测试环境，确保测试的可靠性和独立性：
 
-- **测试文件数量**: 15 个测试文件，共 141 个测试用例
+- **测试文件数量**: 16 个测试文件，共 160+ 个测试用例
 - **测试覆盖率**: 目标 80%+（pytest.ini 配置 `--cov-fail-under=80`）
 - **测试框架**: pytest + pytest-asyncio + pytest-cov
 - **测试隔离**: 完全隔离的测试环境，使用 `.env.test` 配置文件
@@ -80,6 +86,7 @@ tests/
 ├── test_openai_library_integration.py # OpenAI库集成测试
 ├── test_platform_clients.py # 平台客户端测试
 ├── test_settings.py         # 设置测试
+├── test_hooks.py            # Hooks 系统测试 🪝
 └── test_simple.py           # 简单测试用例
 ```
 
@@ -97,6 +104,9 @@ uv run pytest --cov=src --cov-report=html
 # 运行特定标记的测试
 uv run pytest -m unit        # 单元测试
 uv run pytest -m integration # 集成测试
+
+# 运行 Hooks 系统测试
+uv run pytest tests/test_hooks.py -v
 
 # 详细输出模式
 uv run pytest -v
@@ -194,6 +204,13 @@ src/
 ├── log_config/            # 日志系统
 │   ├── config.py         # 日志配置
 │   └── middleware.py     # 日志中间件
+├── hooks/                  # Hooks 系统 🪝
+│   ├── __init__.py       # 模块初始化和导出
+│   ├── base.py           # 基础抽象类和接口
+│   ├── manager.py        # Hook 管理器
+│   ├── config.py         # Hook 配置系统
+│   ├── builtin.py        # 内置 Hook 实现
+│   └── README.md         # Hook 详细文档
 ├── models/                # 数据模型
 │   ├── client.py         # 客户端模型
 │   ├── conversation.py   # 对话模型
@@ -218,7 +235,13 @@ src/
 - 功能: 统一不同平台的 API 接口差异
 - 可扩展设计，支持新平台接入
 
-#### 4. 认证系统
+#### 4. Hooks 系统 🪝
+- 位置: `src/hooks/`
+- 功能: 可扩展的请求处理管道
+- 支持数据准备 (Prepare) 和预处理 (Preprocess)
+- 内置智能提示词增强和参数优化
+
+#### 5. 认证系统
 - 位置: `src/auth/`
 - 功能: API 密钥管理和客户端认证
 - 支持默认客户端自动初始化
@@ -305,6 +328,74 @@ def get_adapter(platform_type: str) -> BaseAdapter:
     }
     return adapters.get(platform_type, OpenAIAdapter())
 ```
+
+## 🪝 Hooks 系统
+
+### 概述
+Hooks 系统是本项目的核心扩展机制，允许在请求处理的各个阶段注入自定义逻辑，实现数据准备和预处理功能。
+
+### 主要特性
+- **数据准备 (Prepare)**: 根据用户提示词进行智能增强和上下文丰富
+- **请求预处理 (Preprocess)**: 在发送给 LLM 之前优化请求参数
+- **优先级管理**: 支持 Hook 执行优先级控制
+- **条件执行**: 支持基于上下文的条件 Hook 执行
+- **链式处理**: 支持复杂的多步骤数据处理流程
+
+### 内置 Hooks
+
+| Hook 名称 | 类型 | 功能 | 优先级 |
+|-----------|------|------|--------|
+| `prompt_enhancer` | prepare | 智能提示词增强 | HIGH |
+| `request_preprocessor` | preprocess | 请求参数优化 | HIGH |
+| `context_aware` | prepare | 上下文感知增强 | MEDIUM |
+
+### 快速使用
+
+```bash
+# 查看 Hook 状态
+curl -H "Authorization: Bearer YOUR_API_KEY" \
+  http://localhost:8000/v1/hooks/status
+
+# 启用/禁用 Hook
+curl -X POST -H "Authorization: Bearer YOUR_API_KEY" \
+  http://localhost:8000/v1/hooks/enable/prompt_enhancer
+```
+
+### 开发自定义 Hook
+
+```python
+from src.hooks.base import PrepareHook, HookResult, HookPriority
+
+class MyCustomHook(PrepareHook):
+    def __init__(self):
+        super().__init__("my_hook", HookPriority.HIGH)
+    
+    async def execute(self, context, **kwargs):
+        # 你的自定义逻辑
+        return HookResult(success=True, data={"modified": True})
+
+# 注册 Hook
+from src.hooks import hook_manager
+hook_manager.register_hook(MyCustomHook())
+```
+
+### 测试和演示
+
+```bash
+# 运行 Hooks 测试
+uv run pytest tests/test_hooks.py -v
+
+# 运行基础演示
+uv run python examples/hooks_demo.py
+
+# 运行高级链式处理演示
+uv run python examples/advanced_hooks_example.py
+```
+
+详细文档请参考：
+- [完整开发指南](./docs/hooks.md)
+- [快速参考](./docs/hooks-quick-reference.md)
+- [内置 Hook 文档](./src/hooks/README.md)
 
 ## 📊 日志和监控
 
