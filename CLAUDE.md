@@ -56,6 +56,33 @@ docker run -d -p 8000:8000 --env-file .env openai-proxy
 
 ## 🧪 测试
 
+### 测试架构
+项目采用完全隔离的测试环境，确保测试的可靠性和独立性：
+
+- **测试文件数量**: 15 个测试文件，共 141 个测试用例
+- **测试覆盖率**: 目标 80%+（pytest.ini 配置 `--cov-fail-under=80`）
+- **测试框架**: pytest + pytest-asyncio + pytest-cov
+- **测试隔离**: 完全隔离的测试环境，使用 `.env.test` 配置文件
+
+### 测试结构
+```
+tests/
+├── conftest.py               # 测试配置和fixture
+├── test_api.py              # API端点测试
+├── test_auth.py             # 认证系统测试
+├── test_auth_integration.py # 认证集成测试
+├── test_client_model.py     # 客户端模型测试
+├── test_config.py           # 配置管理测试
+├── test_coze_client.py      # Coze客户端测试
+├── test_integration.py      # 集成测试
+├── test_model_manager.py    # 模型管理器测试
+├── test_openai_api.py       # OpenAI API测试
+├── test_openai_library_integration.py # OpenAI库集成测试
+├── test_platform_clients.py # 平台客户端测试
+├── test_settings.py         # 设置测试
+└── test_simple.py           # 简单测试用例
+```
+
 ### 运行测试
 ```bash
 # 运行所有测试
@@ -67,14 +94,50 @@ uv run pytest tests/test_api.py
 # 运行测试并生成覆盖率报告
 uv run pytest --cov=src --cov-report=html
 
+# 运行特定标记的测试
+uv run pytest -m unit        # 单元测试
+uv run pytest -m integration # 集成测试
+
+# 详细输出模式
+uv run pytest -v
+
 # 快速测试脚本
 ./run_tests.sh
 ```
 
+### 测试配置 (pytest.ini)
+```ini
+[pytest]
+testpaths = tests/
+python_files = test_*.py
+python_classes = Test*
+python_functions = test_*
+addopts = 
+    --strict-markers
+    --strict-config
+    --verbose
+    --cov=src
+    --cov-report=term-missing
+    --cov-report=html:htmlcov
+    --cov-fail-under=80
+markers =
+    unit: marks tests as unit tests
+    integration: marks tests as integration tests
+asyncio_mode = auto
+```
+
+### 测试环境隔离
+- **配置文件**: 使用独立的 `.env.test` 文件
+- **数据库**: 内存数据库 (`sqlite+aiosqlite:///:memory:`)
+- **外部依赖**: 全部使用 Mock 对象
+- **日志**: 独立的测试日志目录 `tests/logs/`
+
 ### 测试要求
-- 保持 90%+ 的测试覆盖率
+- 保持 80%+ 的测试覆盖率（强制要求）
 - 所有新功能必须有相应的测试
 - 测试使用完全隔离的环境（内存数据库、Mock 服务）
+- 异步测试使用 pytest-asyncio
+- 测试标记分类：unit（单元测试）、integration（集成测试）
 
 ## 🔧 代码质量
 

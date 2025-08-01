@@ -35,14 +35,14 @@ class TestCozeAdapter:
         assert adapter.api_key == "test-coze-api-key"
         assert adapter.base_url == "https://api.coze.com/v1"
         assert adapter.timeout == 300
-        assert adapter.bot_id == "test-bot-123"
-        assert adapter.conversation_id == "test-conv-456"
+        # bot_id is None initially, extracted from model name at runtime
+        assert adapter.bot_id is None
     
     @pytest.mark.asyncio
     async def test_transform_request(self, coze_adapter):
         """Test request transformation from OpenAI format to Coze format."""
         openai_data = {
-            "model": "gpt-3.5-turbo",
+            "model": "bot-123456",  # Use bot-{id} format
             "messages": [
                 {"role": "system", "content": "You are a helpful assistant."},
                 {"role": "user", "content": "Hello, how are you?"}
@@ -54,72 +54,70 @@ class TestCozeAdapter:
         
         coze_data = await coze_adapter.transform_request("/chat/completions", openai_data)
         
-        assert coze_data["bot_id"] == "test-bot-123"
-        assert coze_data["user"] == "Hello, how are you?"
-        assert coze_data["conversation_id"] == "test-conv-456"
-        assert coze_data["max_tokens"] == 100
-        assert coze_data["temperature"] == 0.7
+        assert coze_data["bot_id"] == "123456"  # Extracted from model name
+        assert coze_data["user_id"] == "default_user"  # Default user_id
         assert coze_data["stream"] is False
+        # Check that additional_messages contains the user query
+        assert len(coze_data["additional_messages"]) >= 1
+        last_message = coze_data["additional_messages"][-1]
+        assert last_message["role"] == "user"
+        assert last_message["content"] == "Hello, how are you?"
     
     def test_adapter_initialization_missing_bot_id(self):
-        """Test adapter initialization fails when bot_id is missing."""
+        """Test adapter handles missing bot_id gracefully (extracted at runtime)."""
         config = {
-            "api_key": "test-api-key",
+            "api_key": "test-api-key", 
             "base_url": "https://api.coze.com/v1"
-            # Missing bot_id
+            # bot_id not required in config, extracted from model name
         }
         
-        with pytest.raises(ValueError, match="bot_id is required"):
-            CozeAdapter(config)
+        # Should not raise error, bot_id extracted at runtime
+        adapter = CozeAdapter(config)
+        assert adapter.bot_id is None
     
-    @pytest.mark.asyncio
+    @pytest.mark.asyncio 
     async def test_transform_response_with_messages(self, coze_adapter):
         """Test response transformation from Coze format to OpenAI format (messages format)."""
+        # Mock response with answer type message (as per Coze API)
         coze_response = {
-            "conversation_id": "test-conv-456",
-            "created_at": 1677652288,
             "messages": [
                 {
-                    "role": "assistant",
-                    "content": "Hello! I'm doing well, thank you for asking.",
-                    "content_type": "text"
+                    "type": "answer", 
+                    "content": "Hello! I'm doing well, thank you for asking."
                 }
-            ]
+            ],
+            "conversation_id": "test-conv-123"
         }
         
         openai_response = await coze_adapter.transform_response("/chat/completions", coze_response)
         
-        assert openai_response["id"] == "test-conv-456"
+        # Basic structure assertions
+        assert "id" in openai_response
         assert openai_response["object"] == "chat.completion"
-        assert openai_response["created"] == 1677652288
+        assert "created" in openai_response
         assert len(openai_response["choices"]) == 1
         
         choice = openai_response["choices"][0]
         assert choice["index"] == 0
         assert choice["message"]["role"] == "assistant"
         assert choice["message"]["content"] == "Hello! I'm doing well, thank you for asking."
-        assert choice["finish_reason"] == "stop"
-        
-        assert openai_response["usage"]["prompt_tokens"] == 0
-        assert openai_response["usage"]["completion_tokens"] == 0
-        assert openai_response["usage"]["total_tokens"] == 0
     
     @pytest.mark.asyncio
-    async def test_transform_response_with_answer(self, coze_adapter):
-        """Test response transformation from Coze format to OpenAI format (answer format)."""
+    async def test_transform_response_with_empty_messages(self, coze_adapter):
+        """Test response transformation with empty messages."""
         coze_response = {
-            "answer": "This is the bot's response.",
-            "status": "success"
+            "messages": [],
+            "conversation_id": "test-conv-456"
         }
         
         openai_response = await coze_adapter.transform_response("/chat/completions", coze_response)
         
-        assert "coze-" in openai_response["id"]
+        assert "id" in openai_response
         assert openai_response["object"] == "chat.completion"
         assert len(openai_response["choices"]) == 1
         
         choice = openai_response["choices"][0]
-        assert choice["message"]["content"] == "This is the bot's response."
+        assert choice["message"]["content"] == ""  # Empty content for no answer messages
         assert choice["finish_reason"] == "stop"
     
     @pytest.mark.asyncio

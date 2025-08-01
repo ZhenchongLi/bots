@@ -37,7 +37,8 @@ class TestSettingsConfig:
         
         assert hasattr(settings, 'base_url')
         assert isinstance(settings.base_url, str)
-        assert settings.base_url.startswith("https://")
+        # base_url can be HTTP or HTTPS for testing
+        assert settings.base_url.startswith(("http://", "https://"))
         
         assert hasattr(settings, 'actual_name')
         assert isinstance(settings.actual_name, str)

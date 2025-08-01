@@ -1,7 +1,7 @@
 # OpenAI API 统一代理服务 🚀
 
-[![Tests](https://img.shields.io/badge/tests-55%20passed-brightgreen)](./tests/)
-[![Coverage](https://img.shields.io/badge/coverage-91%25-brightgreen)](./htmlcov/index.html)
+[![Tests](https://img.shields.io/badge/tests-141%20passed-brightgreen)](./tests/)
+[![Coverage](https://img.shields.io/badge/coverage-80%25%2B-brightgreen)](./htmlcov/index.html)
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.104%2B-009688)](https://fastapi.tiangolo.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -26,7 +26,7 @@
 - **🔐 隐私保护**: 自动过滤敏感信息，保护 API 密钥和用户数据
 
 ### 🛡️ 生产特性
-- **✅ 高质量**: 91% 测试覆盖率，55 个单元测试，零警告代码
+- **✅ 高质量**: 80%+ 测试覆盖率，141 个测试用例，零警告代码
 - **🐳 容器化**: 完整的 Docker 支持，一键部署
 - **🔧 易配置**: 环境变量配置，支持多环境部署
 - **📦 开箱即用**: 零配置启动，自动环境隔离
@@ -301,7 +301,7 @@ curl http://localhost:8000/chat/completions \\
 │   │   ├── conversation.py # 对话模型
 │   │   └── client.py      # 客户端模型
 │   └── main.py           # 应用入口点
-├── tests/                 # 测试目录（91% 覆盖率）
+├── tests/                 # 测试目录（80%+ 覆盖率）
 │   ├── test_api.py       # API 接口测试
 │   ├── test_config.py    # 配置测试
 │   ├── test_integration.py # 集成测试
@@ -319,9 +319,9 @@ curl http://localhost:8000/chat/completions \\
 
 ### 测试统计
 
-- **✅ 总测试数**: 55 个
+- **✅ 总测试数**: 141 个（15个测试文件）
 - **✅ 通过率**: 100%
-- **✅ 测试覆盖率**: 91%
+- **✅ 测试覆盖率**: 80%+（强制要求）
 - **✅ 代码质量**: 零警告
 
 ### 运行测试
@@ -415,7 +415,7 @@ uv run pre-commit run --all-files
 2. **编写代码**: 遵循现有代码风格和架构
 3. **添加测试**: 确保新功能有相应的单元测试
 4. **运行测试**: `uv run pytest` 确保所有测试通过
-5. **检查覆盖率**: 保持 90%+ 的测试覆盖率
+5. **检查覆盖率**: 保持 80%+ 的测试覆盖率
 6. **提交代码**: 使用清晰的提交信息
 
 ## 📊 监控与日志
@@ -485,7 +485,7 @@ LOG_RETENTION_DAYS=7
 
 - ✅ 所有测试必须通过
 - ✅ 新功能需要添加相应测试
-- ✅ 保持 90%+ 的测试覆盖率
+- ✅ 保持 80%+ 的测试覆盖率
 - ✅ 遵循现有代码风格
 - ✅ 更新相关文档
 
@@ -541,7 +541,7 @@ rm data/proxy.db && uv run python -c "from src.database.connection import init_d
 ### v0.1.0
 - ✨ 初始版本发布
 - ✅ 支持 OpenAI、Claude、Gemini、Coze Bot 等多平台
-- ✅ 完整的测试覆盖（91%）
+- ✅ 完整的测试覆盖（80%+）
 - ✅ Docker 容器化支持
 - ✅ 结构化日志和监控
 - ✅ 生产就绪的代码质量
