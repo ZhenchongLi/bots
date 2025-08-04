@@ -35,27 +35,26 @@ class TestCozeAdapter:
         assert adapter.api_key == "test-coze-api-key"
         assert adapter.base_url == "https://api.coze.com/v1"
         assert adapter.timeout == 300
-        # bot_id is None initially, extracted from model name at runtime
-        assert adapter.bot_id is None
+        # bot_id is now extracted from model name at runtime, not during init
+        assert adapter.bot_id is None  # Initially None until model is processed
     
     @pytest.mark.asyncio
     async def test_transform_request(self, coze_adapter):
         """Test request transformation from OpenAI format to Coze format."""
         openai_data = {
-            "model": "bot-123456",  # Use bot-{id} format
+            "model": "bot-test-bot-123",  # Use proper bot-{id} format
             "messages": [
                 {"role": "system", "content": "You are a helpful assistant."},
                 {"role": "user", "content": "Hello, how are you?"}
             ],
-            "max_tokens": 100,
-            "temperature": 0.7,
             "stream": False
         }
         
         coze_data = await coze_adapter.transform_request("/chat/completions", openai_data)
         
-        assert coze_data["bot_id"] == "123456"  # Extracted from model name
-        assert coze_data["user_id"] == "default_user"  # Default user_id
+        assert coze_data["bot_id"] == "test-bot-123"
+        assert coze_data["user_id"] == "default_user"
+        assert coze_data["additional_messages"][-1]["content"] == "Hello, how are you?"
         assert coze_data["stream"] is False
         # Check that additional_messages contains the user query
         assert len(coze_data["additional_messages"]) >= 1
@@ -64,16 +63,16 @@ class TestCozeAdapter:
         assert last_message["content"] == "Hello, how are you?"
     
     def test_adapter_initialization_missing_bot_id(self):
-        """Test adapter handles missing bot_id gracefully (extracted at runtime)."""
+        """Test adapter initialization no longer requires bot_id during init."""
         config = {
             "api_key": "test-api-key", 
             "base_url": "https://api.coze.com/v1"
-            # bot_id not required in config, extracted from model name
+            # bot_id is now extracted from model name, not required during init
         }
         
-        # Should not raise error, bot_id extracted at runtime
+        # Should not fail - bot_id is extracted from model at runtime
         adapter = CozeAdapter(config)
-        assert adapter.bot_id is None
+        assert adapter.bot_id is None  # Initially None
     
     @pytest.mark.asyncio 
     async def test_transform_response_with_messages(self, coze_adapter):
@@ -91,8 +90,7 @@ class TestCozeAdapter:
         
         openai_response = await coze_adapter.transform_response("/chat/completions", coze_response)
         
-        # Basic structure assertions
-        assert "id" in openai_response
+        assert openai_response["id"] == "chatcmpl-test-conv-456"
         assert openai_response["object"] == "chat.completion"
         assert "created" in openai_response
         assert len(openai_response["choices"]) == 1
@@ -112,7 +110,7 @@ class TestCozeAdapter:
         
         openai_response = await coze_adapter.transform_response("/chat/completions", coze_response)
         
-        assert "id" in openai_response
+        assert openai_response["id"] == "chatcmpl-unknown"
         assert openai_response["object"] == "chat.completion"
         assert len(openai_response["choices"]) == 1
         
