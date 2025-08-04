@@ -2,23 +2,22 @@
 Pytest-based tests for core functionality, converted from test_simple.py
 """
 import os
-from unittest.mock import patch
 from pydantic import ConfigDict
 
 from src.config.settings import Settings, PlatformType
 from src.core.model_manager import ModelManager
 from src.core.platform_clients import PlatformClientFactory
 
-def test_settings_default_values():
+def test_settings_default_values(mocker):
     """Test that default settings are loaded correctly."""
     class SettingsWithoutEnvFile(Settings):
         model_config = ConfigDict(env_file=None, extra='ignore')
 
-    with patch.dict(os.environ, {}, clear=True):
-        settings = SettingsWithoutEnvFile()
-        assert settings.type == PlatformType.OPENAI
-        assert settings.base_url == "https://api.openai.com/v1"
-        assert settings.actual_name == "gpt-3.5-turbo"
+    mocker.patch.dict(os.environ, {}, clear=True)
+    settings = SettingsWithoutEnvFile()
+    assert settings.type == PlatformType.OPENAI
+    assert settings.base_url == "https://api.openai.com/v1"
+    assert settings.actual_name == "gpt-3.5-turbo"
 
 def test_model_manager_functions():
     """Test core ModelManager functionality."""

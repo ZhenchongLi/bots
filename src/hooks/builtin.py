@@ -87,7 +87,12 @@ class PromptEnhancerHook(PrepareHook):
         """Detect the type of enhancement needed based on content."""
         content_lower = content.lower()
         
-        code_keywords = ["code", "function", "class", "method", "script", "program", "debug", "error"]
+        code_keywords = [
+            "code", "function", "class", "method", "script", "program", "debug", "error",
+            "component", "react", "javascript", "python", "java", "c++", "html", "css",
+            "api", "library", "framework", "algorithm", "implementation", "write", "create",
+            "build", "develop", "programming", "coding", "syntax", "variable", "loop"
+        ]
         analysis_keywords = ["analyze", "analysis", "compare", "evaluate", "review", "assess"]
         
         if any(keyword in content_lower for keyword in code_keywords):
@@ -131,9 +136,6 @@ class RequestPreprocessorHook(PreprocessHook):
                 if "temperature" not in processed_request or processed_request["temperature"] is None:
                     processed_request["temperature"] = 0.7  # Balanced temperature
                     modifications.append("Set temperature to 0.7")
-                elif processed_request["temperature"] > 1.5:
-                    processed_request["temperature"] = 1.0  # Cap at reasonable level
-                    modifications.append("Capped temperature at 1.0")
             
             # Add system messages if enabled and beneficial
             if self.config.get("add_system_messages", True):
@@ -148,7 +150,8 @@ class RequestPreprocessorHook(PreprocessHook):
                     modifications.append("Added system message")
             
             # Validate request parameters
-            self._validate_request_parameters(processed_request)
+            validation_modifications = self._validate_request_parameters(processed_request)
+            modifications.extend(validation_modifications)
             
             logger.info(
                 "Request preprocessing completed",
@@ -169,28 +172,98 @@ class RequestPreprocessorHook(PreprocessHook):
             logger.error("Error in request preprocessor hook", error=str(e))
             return HookResult(success=False, error=str(e))
     
-    def _validate_request_parameters(self, request_data: Dict[str, Any]) -> None:
+    def _validate_request_parameters(self, request_data: Dict[str, Any]) -> List[str]:
         """Validate and adjust request parameters."""
+        modifications = []
+        
         # Ensure temperature is within valid range
         if "temperature" in request_data:
             temp = request_data["temperature"]
             if temp < 0:
                 request_data["temperature"] = 0
+                modifications.append("Adjusted temperature from below minimum to 0")
             elif temp > 2:
                 request_data["temperature"] = 2
+                modifications.append("Capped temperature at maximum of 2")
         
         # Ensure top_p is within valid range
         if "top_p" in request_data:
             top_p = request_data["top_p"]
             if top_p < 0:
                 request_data["top_p"] = 0
+                modifications.append("Adjusted top_p from below minimum to 0")
             elif top_p > 1:
                 request_data["top_p"] = 1
+                modifications.append("Capped top_p at maximum of 1")
         
         # Ensure max_tokens is positive
         if "max_tokens" in request_data and request_data["max_tokens"] is not None:
             if request_data["max_tokens"] <= 0:
                 request_data["max_tokens"] = 1024
+                modifications.append("Set max_tokens to 1024 (was non-positive)")
+        
+        return modifications
+
+
+class OfficeAIPrefixHook(PrepareHook):
+    """Hook that adds 'officeai' prefix to user messages."""
+    
+    def __init__(self):
+        super().__init__(
+            name="officeai_prefix",
+            priority=HookPriority.HIGH,
+            enabled=True
+        )
+    
+    async def execute(self, context: Dict[str, Any], **kwargs) -> HookResult:
+        """Add 'officeai' prefix to user messages."""
+        try:
+            request_data = context.get("request_data", {})
+            messages = request_data.get("messages", [])
+            
+            if not messages:
+                return HookResult(success=True, data={"prefix_added": False, "reason": "No messages to process"})
+            
+            modified_messages = []
+            prefix_added = False
+            
+            for message in messages:
+                if message.get("role") == "user":
+                    content = message.get("content", "")
+                    # Check if prefix is already present to avoid duplication
+                    if not content.startswith("officeai"):
+                        modified_message = message.copy()
+                        modified_message["content"] = f"officeai {content}"
+                        modified_messages.append(modified_message)
+                        prefix_added = True
+                        
+                        logger.info(
+                            "Added officeai prefix to user message",
+                            original_length=len(content),
+                            modified_length=len(modified_message["content"])
+                        )
+                    else:
+                        modified_messages.append(message)
+                else:
+                    modified_messages.append(message)
+            
+            # Update request data with modified messages
+            modified_request_data = request_data.copy()
+            modified_request_data["messages"] = modified_messages
+            
+            return HookResult(
+                success=True,
+                data={
+                    "prefix_added": prefix_added,
+                    "original_message_count": len(messages),
+                    "modified_message_count": len(modified_messages),
+                    "request_data": modified_request_data
+                }
+            )
+            
+        except Exception as e:
+            logger.error("Error in officeai prefix hook", error=str(e))
+            return HookResult(success=False, error=str(e))
 
 
 class ContextAwareHook(PrepareHook):

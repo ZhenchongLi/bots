@@ -3,7 +3,7 @@ API integration tests for the hooks system.
 """
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from src.main import create_app
 from src.hooks import hook_manager, HookType

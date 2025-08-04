@@ -22,7 +22,8 @@ from .config import hooks_config, HookConfig, HooksConfig
 from .builtin import (
     PromptEnhancerHook,
     RequestPreprocessorHook,
-    ContextAwareHook
+    ContextAwareHook,
+    OfficeAIPrefixHook
 )
 
 __all__ = [
@@ -40,14 +41,16 @@ __all__ = [
     "PromptEnhancerHook",
     "RequestPreprocessorHook",
     "ContextAwareHook",
+    "OfficeAIPrefixHook",
 ]
 
 
 def initialize_hooks():
     """Initialize and register built-in hooks."""
-    from .builtin import PromptEnhancerHook, RequestPreprocessorHook, ContextAwareHook
+    from .builtin import PromptEnhancerHook, RequestPreprocessorHook, ContextAwareHook, OfficeAIPrefixHook
     
     # Register built-in hooks
+    hook_manager.register_hook(OfficeAIPrefixHook())
     hook_manager.register_hook(PromptEnhancerHook())
     hook_manager.register_hook(RequestPreprocessorHook())
     hook_manager.register_hook(ContextAwareHook())

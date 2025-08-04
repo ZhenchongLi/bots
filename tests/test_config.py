@@ -1,7 +1,6 @@
 import pytest
 import os
 import tempfile
-from unittest.mock import patch
 from pathlib import Path
 
 from src.config.settings import Settings, PlatformType
@@ -69,84 +68,73 @@ class TestSettingsConfig:
         assert PlatformType.COHERE == "cohere"
         assert PlatformType.CUSTOM == "custom"
     
-    def test_settings_with_env_vars(self):
+    def test_settings_with_env_vars(self, monkeypatch):
         """Test settings loading from environment variables."""
-        env_vars = {
-            "HOST": "127.0.0.1",
-            "PORT": "9000",
-            "TYPE": "anthropic",
-            "API_KEY": "test-key",
-            "BASE_URL": "https://api.anthropic.com/v1",
-            "ACTUAL_NAME": "claude-3-sonnet",
-            "ENABLED": "false",
-            "MAX_TOKENS": "8192",
-            "SUPPORTS_STREAMING": "false",
-            "SUPPORTS_FUNCTION_CALLING": "false"
-        }
+        # Use pytest's monkeypatch to set environment variables
+        monkeypatch.setenv("HOST", "127.0.0.1")
+        monkeypatch.setenv("PORT", "9000")
+        monkeypatch.setenv("TYPE", "anthropic")
+        monkeypatch.setenv("API_KEY", "test-key")
+        monkeypatch.setenv("BASE_URL", "https://api.anthropic.com/v1")
+        monkeypatch.setenv("ACTUAL_NAME", "claude-3-sonnet")
+        monkeypatch.setenv("ENABLED", "false")
+        monkeypatch.setenv("MAX_TOKENS", "8192")
+        monkeypatch.setenv("SUPPORTS_STREAMING", "false")
+        monkeypatch.setenv("SUPPORTS_FUNCTION_CALLING", "false")
         
-        with patch.dict(os.environ, env_vars):
-            settings = Settings()
-            
-            assert settings.host == "127.0.0.1"
-            assert settings.port == 9000
-            assert settings.type == PlatformType.ANTHROPIC
-            assert settings.api_key == "test-key"
-            assert settings.base_url == "https://api.anthropic.com/v1"
-            assert settings.actual_name == "claude-3-sonnet"
-            assert settings.enabled is False
-            assert settings.max_tokens == 8192
-            assert settings.supports_streaming is False
-            assert settings.supports_function_calling is False
+        settings = Settings()
+        
+        assert settings.host == "127.0.0.1"
+        assert settings.port == 9000
+        assert settings.type == PlatformType.ANTHROPIC
+        assert settings.api_key == "test-key"
+        assert settings.base_url == "https://api.anthropic.com/v1"
+        assert settings.actual_name == "claude-3-sonnet"
+        assert settings.enabled is False
+        assert settings.max_tokens == 8192
+        assert settings.supports_streaming is False
+        assert settings.supports_function_calling is False
     
-    def test_cost_fields_validation(self):
+    def test_cost_fields_validation(self, monkeypatch):
         """Test cost fields validation with empty strings."""
-        env_vars = {
-            "COST_PER_1K_INPUT_TOKENS": "",
-            "COST_PER_1K_OUTPUT_TOKENS": ""
-        }
+        monkeypatch.setenv("COST_PER_1K_INPUT_TOKENS", "")
+        monkeypatch.setenv("COST_PER_1K_OUTPUT_TOKENS", "")
         
-        with patch.dict(os.environ, env_vars):
-            settings = Settings()
-            
-            assert settings.cost_per_1k_input_tokens is None
-            assert settings.cost_per_1k_output_tokens is None
+        settings = Settings()
+        
+        assert settings.cost_per_1k_input_tokens is None
+        assert settings.cost_per_1k_output_tokens is None
     
-    def test_cost_fields_with_values(self):
+    def test_cost_fields_with_values(self, monkeypatch):
         """Test cost fields with actual values."""
-        env_vars = {
-            "COST_PER_1K_INPUT_TOKENS": "0.0015",
-            "COST_PER_1K_OUTPUT_TOKENS": "0.002"
-        }
+        monkeypatch.setenv("COST_PER_1K_INPUT_TOKENS", "0.0015")
+        monkeypatch.setenv("COST_PER_1K_OUTPUT_TOKENS", "0.002")
         
-        with patch.dict(os.environ, env_vars):
-            settings = Settings()
-            
-            assert settings.cost_per_1k_input_tokens == 0.0015
-            assert settings.cost_per_1k_output_tokens == 0.002
+        settings = Settings()
+        
+        assert settings.cost_per_1k_input_tokens == 0.0015
+        assert settings.cost_per_1k_output_tokens == 0.002
     
-    def test_invalid_platform_type(self):
+    def test_invalid_platform_type(self, monkeypatch):
         """Test invalid platform type raises validation error."""
-        with patch.dict(os.environ, {"TYPE": "invalid"}):
-            with pytest.raises(ValueError):
-                Settings()
+        monkeypatch.setenv("TYPE", "invalid")
+        with pytest.raises(ValueError):
+            Settings()
     
-    def test_database_url_configuration(self):
+    def test_database_url_configuration(self, monkeypatch):
         """Test database URL configuration."""
-        with patch.dict(os.environ, {"DATABASE_URL": "sqlite:///test.db"}):
-            settings = Settings()
-            assert settings.database_url == "sqlite:///test.db"
+        monkeypatch.setenv("DATABASE_URL", "sqlite:///test.db")
+        settings = Settings()
+        assert settings.database_url == "sqlite:///test.db"
     
-    def test_logging_configuration(self):
+    def test_logging_configuration(self, monkeypatch):
         """Test logging configuration."""
-        env_vars = {
-            "LOG_FILE_PATH": "/custom/log/path.log",
-            "LOG_RETENTION_DAYS": "60",
-            "LOG_LEVEL": "debug"
-        }
+        monkeypatch.setenv("LOG_FILE_PATH", "/custom/log/path.log")
+        monkeypatch.setenv("LOG_RETENTION_DAYS", "60")
+        monkeypatch.setenv("LOG_LEVEL", "debug")
         
-        with patch.dict(os.environ, env_vars):
-            settings = Settings()
-            
-            assert settings.log_file_path == "/custom/log/path.log"
-            assert settings.log_retention_days == 60
-            assert settings.log_level == "debug"
+        settings = Settings()
+        
+        assert settings.log_file_path == "/custom/log/path.log"
+        assert settings.log_retention_days == 60
+        assert settings.log_level == "debug"
