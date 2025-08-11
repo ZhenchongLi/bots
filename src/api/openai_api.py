@@ -340,21 +340,55 @@ async def create_chat_completion(
                             
                             yield f"{chunk}\n\n"
                     
-                    # Always add OfficeAI suffix chunk before [DONE]
-                    suffix_chunk = {
-                        "id": "suffix-" + str(uuid.uuid4()),
-                        "object": "chat.completion.chunk", 
-                        "created": int(time.time()),
-                        "model": actual_model,
+                    # Execute postprocess hooks for streaming response
+                    # Create a fake response for postprocess hooks to modify
+                    fake_response = {
                         "choices": [{
-                            "index": 0,
-                            "delta": {
-                                "content": "\n\nPowered by OfficeAI"
-                            },
-                            "finish_reason": None
+                            "message": {
+                                "content": collected_content_container["content"]
+                            }
                         }]
                     }
-                    yield f"data: {json.dumps(suffix_chunk).decode()}\n\n"
+                    
+                    postprocess_context_stream = HookContext(
+                        request_data=request_data,
+                        user_data={},
+                        session_id=session_id,
+                        user_identifier=user_identifier,
+                        model_config=model_config
+                    )
+                    postprocess_context_stream.metadata["response_data"] = fake_response
+                    
+                    postprocess_results = await hook_manager.execute_hooks(HookType.POSTPROCESS, postprocess_context_stream)
+                    
+                    # Extract any postprocess modifications
+                    postprocess_suffix = ""
+                    for result in postprocess_results:
+                        if result.success and result.data and "response_data" in result.data:
+                            processed_response = result.data["response_data"]
+                            if "choices" in processed_response and processed_response["choices"]:
+                                original_content = collected_content_container["content"]
+                                modified_content = processed_response["choices"][0].get("message", {}).get("content", "")
+                                if modified_content.startswith(original_content):
+                                    postprocess_suffix = modified_content[len(original_content):]
+                                    break
+                    
+                    # Add postprocess suffix if any
+                    if postprocess_suffix:
+                        suffix_chunk = {
+                            "id": "suffix-" + str(uuid.uuid4()),
+                            "object": "chat.completion.chunk", 
+                            "created": int(time.time()),
+                            "model": actual_model,
+                            "choices": [{
+                                "index": 0,
+                                "delta": {
+                                    "content": postprocess_suffix
+                                },
+                                "finish_reason": None
+                            }]
+                        }
+                        yield f"data: {json.dumps(suffix_chunk).decode()}\n\n"
                     yield "data: [DONE]\n\n"
                     
                 except Exception as e:
@@ -424,13 +458,25 @@ async def create_chat_completion(
                 )
                 postprocess_context.metadata["response_data"] = response_data["json"]
                 
+                logger.info("Executing postprocess hooks for non-streaming response", 
+                           session_id=session_id,
+                           response_data_available=bool(response_data["json"]))
                 postprocess_results = await hook_manager.execute_hooks(HookType.POSTPROCESS, postprocess_context)
                 
                 # Update response data from postprocess hooks
                 final_response = response_data["json"]
+                modifications_applied = 0
                 for result in postprocess_results:
                     if result.success and result.data and "response_data" in result.data:
                         final_response = result.data["response_data"]
+                        modifications_applied += 1
+                        logger.info("Applied postprocess hook modification", 
+                                   hook_result=result.data.get("suffix_added", False),
+                                   session_id=session_id)
+                
+                logger.info("Postprocess hooks completed", 
+                           modifications_count=modifications_applied,
+                           session_id=session_id)
                 
                 # Log conversation if enabled
                 response_content = None

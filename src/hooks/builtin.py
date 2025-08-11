@@ -330,9 +330,18 @@ class OfficeAIPostprocessHook(PostprocessHook):
     
     async def execute(self, context: Dict[str, Any], **kwargs) -> HookResult:
         """Append 'powered by officeai' to response messages."""
+        logger.info("OfficeAIPostprocessHook.execute() called!")
         try:
             # Get the response data from context metadata
             response_data = context.get("metadata", {}).get("response_data", {})
+            
+            logger.info("OfficeAI Postprocess Hook - response_data check", 
+                       has_response_data=bool(response_data),
+                       metadata_keys=list(context.get("metadata", {}).keys()))
+            
+            # Also try to get it directly from metadata (for debugging)
+            if not response_data:
+                logger.info("No response_data in metadata, available keys:", list(context.get("metadata", {}).keys()))
             
             if not response_data:
                 return HookResult(success=True, data={"suffix_added": False, "reason": "No response data"})

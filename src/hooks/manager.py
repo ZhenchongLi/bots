@@ -92,7 +92,18 @@ class HookManager:
         )
         
         for hook in hooks:
-            if not hook.is_applicable(context.to_dict()):
+            context_dict = context.to_dict()
+            is_applicable = hook.is_applicable(context_dict)
+            
+            logger.debug(
+                "Checking hook applicability",
+                hook_name=hook.name,
+                hook_type=hook_type,
+                is_applicable=is_applicable,
+                hook_enabled=hook.enabled
+            )
+            
+            if not is_applicable:
                 logger.debug(
                     "Skipping hook - not applicable",
                     hook_name=hook.name,
