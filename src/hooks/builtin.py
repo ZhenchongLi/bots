@@ -382,8 +382,8 @@ class OfficeAIPostprocessHook(PostprocessHook):
             # Also try to get it directly from metadata (for debugging)
             if not response_data:
                 logger.info(
-                    "No response_data in metadata, available keys:",
-                    list(context.get("metadata", {}).keys()),
+                    "No response_data in metadata, available keys",
+                    available_keys=list(context.get("metadata", {}).keys()),
                 )
 
             if not response_data:

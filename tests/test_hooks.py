@@ -369,7 +369,7 @@ class TestBuiltinHooks:
         """Test OfficeAI postprocess hook with empty response."""
         hook = OfficeAIPostprocessHook()
         
-        context = {"response_data": {}}
+        context = {"metadata": {"response_data": {}}}
         result = await hook.execute(context)
         
         assert result.success is True

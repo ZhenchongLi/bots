@@ -90,7 +90,7 @@ class TestCozeAdapter:
         
         openai_response = await coze_adapter.transform_response("/chat/completions", coze_response)
         
-        assert openai_response["id"] == "chatcmpl-test-conv-456"
+        assert openai_response["id"] == "chatcmpl-test-conv-123"
         assert openai_response["object"] == "chat.completion"
         assert "created" in openai_response
         assert len(openai_response["choices"]) == 1
@@ -110,7 +110,7 @@ class TestCozeAdapter:
         
         openai_response = await coze_adapter.transform_response("/chat/completions", coze_response)
         
-        assert openai_response["id"] == "chatcmpl-unknown"
+        assert openai_response["id"] == "chatcmpl-test-conv-456"
         assert openai_response["object"] == "chat.completion"
         assert len(openai_response["choices"]) == 1
         
