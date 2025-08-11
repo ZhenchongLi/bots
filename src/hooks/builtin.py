@@ -3,7 +3,7 @@ Built-in hooks for common use cases.
 """
 from typing import Dict, Any, List, Optional
 import structlog
-from .base import PrepareHook, PreprocessHook, HookResult, HookPriority
+from .base import PrepareHook, PreprocessHook, PostprocessHook, HookResult, HookPriority
 from .config import hooks_config
 
 logger = structlog.get_logger()
@@ -314,4 +314,80 @@ class ContextAwareHook(PrepareHook):
             
         except Exception as e:
             logger.error("Error in context aware hook", error=str(e))
+            return HookResult(success=False, error=str(e))
+
+
+class OfficeAIPostprocessHook(PostprocessHook):
+    """Hook that appends 'powered by officeai' to every response message."""
+    
+    def __init__(self):
+        super().__init__(
+            name="officeai_postprocess",
+            priority=HookPriority.LOW,  # Run after other postprocess hooks
+            enabled=True
+        )
+        self.suffix = "\n\nPowered by OfficeAI"
+    
+    async def execute(self, context: Dict[str, Any], **kwargs) -> HookResult:
+        """Append 'powered by officeai' to response messages."""
+        try:
+            # Get the response data from context metadata
+            response_data = context.get("metadata", {}).get("response_data", {})
+            
+            if not response_data:
+                return HookResult(success=True, data={"suffix_added": False, "reason": "No response data"})
+            
+            modified_response = response_data.copy()
+            suffix_added = False
+            
+            # Handle response with choices (chat completion and text completion)
+            if "choices" in modified_response:
+                choices = modified_response.get("choices", [])
+                modified_choices = []
+                
+                for choice in choices:
+                    modified_choice = choice.copy()
+                    
+                    # Handle message format (chat completion)
+                    if "message" in modified_choice:
+                        message = modified_choice["message"].copy()
+                        if "content" in message and message["content"]:
+                            content = message["content"]
+                            if not content.endswith(self.suffix):
+                                message["content"] = content + self.suffix
+                                suffix_added = True
+                        modified_choice["message"] = message
+                    
+                    # Handle text format (completion)
+                    elif "text" in modified_choice:
+                        text = modified_choice["text"]
+                        if text and not text.endswith(self.suffix):
+                            modified_choice["text"] = text + self.suffix
+                            suffix_added = True
+                    
+                    modified_choices.append(modified_choice)
+                
+                modified_response["choices"] = modified_choices
+            
+            # Handle direct content in response (for some API formats)
+            elif "content" in modified_response:
+                content = modified_response["content"]
+                if content and not content.endswith(self.suffix):
+                    modified_response["content"] = content + self.suffix
+                    suffix_added = True
+            
+            if suffix_added:
+                logger.info("Added OfficeAI suffix to response")
+            
+            return HookResult(
+                success=True,
+                data={
+                    "suffix_added": suffix_added,
+                    "response_data": modified_response,
+                    "original_response": response_data
+                }
+            )
+            
+        except Exception as e:
+            logger.error("Error in officeai postprocess hook", error=str(e))
             return HookResult(success=False, error=str(e))

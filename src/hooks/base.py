@@ -98,6 +98,18 @@ class PreprocessHook(BaseHook):
         super().__init__(name, HookType.PREPROCESS, priority, enabled)
 
 
+class PostprocessHook(BaseHook):
+    """Base class for response postprocessing hooks."""
+    
+    def __init__(
+        self,
+        name: str,
+        priority: HookPriority = HookPriority.MEDIUM,
+        enabled: bool = True
+    ):
+        super().__init__(name, HookType.POSTPROCESS, priority, enabled)
+
+
 class HookContext:
     """Context object passed to hooks containing request data and metadata."""
     

@@ -4,10 +4,10 @@ Tests for the hooks system.
 import pytest
 from unittest.mock import AsyncMock, Mock
 from src.hooks import (
-    BaseHook, PrepareHook, PreprocessHook, HookType, HookPriority, 
+    BaseHook, PrepareHook, PreprocessHook, PostprocessHook, HookType, HookPriority, 
     HookResult, HookContext, hook_manager
 )
-from src.hooks.builtin import PromptEnhancerHook, RequestPreprocessorHook, ContextAwareHook
+from src.hooks.builtin import PromptEnhancerHook, RequestPreprocessorHook, ContextAwareHook, OfficeAIPostprocessHook
 from src.hooks.manager import HookManager
 
 
@@ -259,6 +259,123 @@ class TestBuiltinHooks:
         # With session_id and user_data, context should be added
         assert result.data["context_added"] is True
         assert "context_info" in result.data
+    
+    @pytest.mark.asyncio
+    async def test_officeai_postprocess_hook_chat_completion(self):
+        """Test OfficeAI postprocess hook with chat completion response."""
+        hook = OfficeAIPostprocessHook()
+        
+        # Mock chat completion response
+        response_data = {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": "Hello! How can I help you today?"
+                    },
+                    "finish_reason": "stop"
+                }
+            ]
+        }
+        
+        context = {"metadata": {"response_data": response_data}}
+        result = await hook.execute(context)
+        
+        assert result.success is True
+        assert result.data["suffix_added"] is True
+        
+        modified_response = result.data["response_data"]
+        modified_content = modified_response["choices"][0]["message"]["content"]
+        assert modified_content.endswith("\n\nPowered by OfficeAI")
+        assert "Hello! How can I help you today?" in modified_content
+    
+    @pytest.mark.asyncio
+    async def test_officeai_postprocess_hook_text_completion(self):
+        """Test OfficeAI postprocess hook with text completion response."""
+        hook = OfficeAIPostprocessHook()
+        
+        # Mock text completion response
+        response_data = {
+            "choices": [
+                {
+                    "text": "This is a generated text response.",
+                    "finish_reason": "stop"
+                }
+            ]
+        }
+        
+        context = {"metadata": {"response_data": response_data}}
+        result = await hook.execute(context)
+        
+        assert result.success is True
+        assert result.data["suffix_added"] is True
+        
+        modified_response = result.data["response_data"]
+        modified_text = modified_response["choices"][0]["text"]
+        assert modified_text.endswith("\n\nPowered by OfficeAI")
+        assert "This is a generated text response." in modified_text
+    
+    @pytest.mark.asyncio
+    async def test_officeai_postprocess_hook_direct_content(self):
+        """Test OfficeAI postprocess hook with direct content response."""
+        hook = OfficeAIPostprocessHook()
+        
+        # Mock direct content response
+        response_data = {
+            "content": "Direct response content here."
+        }
+        
+        context = {"metadata": {"response_data": response_data}}
+        result = await hook.execute(context)
+        
+        assert result.success is True
+        assert result.data["suffix_added"] is True
+        
+        modified_response = result.data["response_data"]
+        modified_content = modified_response["content"]
+        assert modified_content.endswith("\n\nPowered by OfficeAI")
+        assert "Direct response content here." in modified_content
+    
+    @pytest.mark.asyncio
+    async def test_officeai_postprocess_hook_no_duplicate(self):
+        """Test that OfficeAI postprocess hook doesn't add duplicate suffixes."""
+        hook = OfficeAIPostprocessHook()
+        
+        # Response already has the suffix
+        response_data = {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": "Hello!\n\nPowered by OfficeAI"
+                    }
+                }
+            ]
+        }
+        
+        context = {"metadata": {"response_data": response_data}}
+        result = await hook.execute(context)
+        
+        assert result.success is True
+        assert result.data["suffix_added"] is False  # Should not add duplicate
+        
+        modified_response = result.data["response_data"]
+        modified_content = modified_response["choices"][0]["message"]["content"]
+        # Should only appear once
+        assert modified_content.count("Powered by OfficeAI") == 1
+    
+    @pytest.mark.asyncio
+    async def test_officeai_postprocess_hook_empty_response(self):
+        """Test OfficeAI postprocess hook with empty response."""
+        hook = OfficeAIPostprocessHook()
+        
+        context = {"response_data": {}}
+        result = await hook.execute(context)
+        
+        assert result.success is True
+        assert result.data["suffix_added"] is False
+        assert result.data["reason"] == "No response data"
+    
 
 
 class TestHookIntegration:

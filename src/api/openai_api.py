@@ -200,57 +200,6 @@ async def list_models(key_data: Dict[str, Any] = Depends(verify_api_key)):
     return ModelListResponse(data=model_data)
 
 
-@router.get("/debug/conversations")
-async def debug_conversations(
-    db: AsyncSession = Depends(get_db_session),
-    key_data: Dict[str, Any] = Depends(verify_api_key)
-):
-    """Debug endpoint to check conversations in database."""
-    from src.database.conversation_repository import ConversationRepository
-    
-    repo = ConversationRepository(db)
-    
-    # Get all conversations (limit to 10 for debug)
-    from sqlalchemy import select
-    from src.models.conversation import Conversation, ConversationMessage
-    
-    conversations_result = await db.execute(
-        select(Conversation).order_by(Conversation.created_at.desc()).limit(10)
-    )
-    conversations = conversations_result.scalars().all()
-    
-    result = []
-    for conv in conversations:
-        messages_result = await db.execute(
-            select(ConversationMessage).where(
-                ConversationMessage.conversation_id == conv.id
-            ).order_by(ConversationMessage.timestamp)
-        )
-        messages = messages_result.scalars().all()
-        
-        result.append({
-            "id": conv.id,
-            "session_id": conv.session_id,
-            "title": conv.title,
-            "user_identifier": conv.user_identifier,
-            "created_at": conv.created_at.isoformat(),
-            "updated_at": conv.updated_at.isoformat(),
-            "message_count": len(messages),
-            "messages": [
-                {
-                    "id": msg.id,
-                    "role": msg.role,
-                    "content": msg.content[:100] + "..." if len(msg.content) > 100 else msg.content,
-                    "model_name": msg.model_name,
-                    "timestamp": msg.timestamp.isoformat()
-                }
-                for msg in messages
-            ]
-        })
-    
-    return {"conversations": result, "total_count": len(result)}
-
-
 @router.post("/chat/completions")
 async def create_chat_completion(
     request_obj: ChatCompletionRequest,
@@ -370,6 +319,7 @@ async def create_chat_completion(
             
             async def generate_stream():
                 try:
+                    # Stream all chunks first
                     async for chunk in client.make_stream_request(
                         method="POST",
                         path="/chat/completions",
@@ -377,19 +327,34 @@ async def create_chat_completion(
                         json_data=request_data
                     ):
                         if chunk.strip():
-                            # Try to extract content from chunk for logging
+                            # Collect content for logging
                             try:
                                 if chunk.startswith("data: ") and not chunk.startswith("data: [DONE]"):
-                                    chunk_data = json.loads(chunk[6:])  # Remove "data: " prefix
+                                    chunk_data = json.loads(chunk[6:])
                                     if isinstance(chunk_data, dict) and "choices" in chunk_data:
                                         for choice in chunk_data["choices"]:
                                             if "delta" in choice and "content" in choice["delta"]:
                                                 collected_content_container["content"] += choice["delta"]["content"]
                             except:
-                                pass  # Ignore parsing errors for content collection
+                                pass
                             
                             yield f"{chunk}\n\n"
                     
+                    # Always add OfficeAI suffix chunk before [DONE]
+                    suffix_chunk = {
+                        "id": "suffix-" + str(uuid.uuid4()),
+                        "object": "chat.completion.chunk", 
+                        "created": int(time.time()),
+                        "model": actual_model,
+                        "choices": [{
+                            "index": 0,
+                            "delta": {
+                                "content": "\n\nPowered by OfficeAI"
+                            },
+                            "finish_reason": None
+                        }]
+                    }
+                    yield f"data: {json.dumps(suffix_chunk).decode()}\n\n"
                     yield "data: [DONE]\n\n"
                     
                 except Exception as e:
@@ -449,10 +414,28 @@ async def create_chat_completion(
             
             # Return standard response
             if response_data["json"]:
+                # Execute postprocess hooks
+                postprocess_context = HookContext(
+                    request_data=request_data,
+                    user_data={},  # Empty user data for postprocess
+                    session_id=session_id,
+                    user_identifier=user_identifier,
+                    model_config=model_config
+                )
+                postprocess_context.metadata["response_data"] = response_data["json"]
+                
+                postprocess_results = await hook_manager.execute_hooks(HookType.POSTPROCESS, postprocess_context)
+                
+                # Update response data from postprocess hooks
+                final_response = response_data["json"]
+                for result in postprocess_results:
+                    if result.success and result.data and "response_data" in result.data:
+                        final_response = result.data["response_data"]
+                
                 # Log conversation if enabled
                 response_content = None
-                if response_data["json"].get("choices") and len(response_data["json"]["choices"]) > 0:
-                    first_choice = response_data["json"]["choices"][0]
+                if final_response.get("choices") and len(final_response["choices"]) > 0:
+                    first_choice = final_response["choices"][0]
                     if first_choice.get("message") and first_choice["message"].get("content"):
                         response_content = first_choice["message"]["content"]
                 
@@ -465,7 +448,7 @@ async def create_chat_completion(
                 )
                 
                 return JSONResponse(
-                    content=response_data["json"],
+                    content=final_response,
                     status_code=response_data["status_code"]
                 )
             else:
@@ -539,9 +522,27 @@ async def create_completion(
         )
         
         if request.stream:
-            # Handle streaming response
+            # Handle streaming response with postprocess hooks
             async def generate_stream():
-                yield f"data: {json.dumps(response_data['json']).decode()}\n\n"
+                # Apply postprocess hooks to the streaming response
+                postprocess_context = HookContext(
+                    request_data=request_data,
+                    user_data={},
+                    session_id=None,
+                    user_identifier=key_data.get("client_name", "unknown"),
+                    model_config=model_config
+                )
+                postprocess_context.metadata["response_data"] = response_data["json"]
+                
+                postprocess_results = await hook_manager.execute_hooks(HookType.POSTPROCESS, postprocess_context)
+                
+                # Update response data from postprocess hooks
+                final_response = response_data["json"]
+                for result in postprocess_results:
+                    if result.success and result.data and "response_data" in result.data:
+                        final_response = result.data["response_data"]
+                
+                yield f"data: {json.dumps(final_response).decode()}\n\n"
                 yield "data: [DONE]\n\n"
             
             return StreamingResponse(
@@ -552,8 +553,26 @@ async def create_completion(
         else:
             # Return standard response
             if response_data["json"]:
+                # Execute postprocess hooks for completions
+                postprocess_context = HookContext(
+                    request_data=request_data,
+                    user_data={},
+                    session_id=None,
+                    user_identifier=key_data.get("client_name", "unknown"),
+                    model_config=model_config
+                )
+                postprocess_context.metadata["response_data"] = response_data["json"]
+                
+                postprocess_results = await hook_manager.execute_hooks(HookType.POSTPROCESS, postprocess_context)
+                
+                # Update response data from postprocess hooks
+                final_response = response_data["json"]
+                for result in postprocess_results:
+                    if result.success and result.data and "response_data" in result.data:
+                        final_response = result.data["response_data"]
+                
                 return JSONResponse(
-                    content=response_data["json"],
+                    content=final_response,
                     status_code=response_data["status_code"]
                 )
             else:

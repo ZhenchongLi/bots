@@ -12,6 +12,7 @@ from .base import (
     BaseHook,
     PrepareHook,
     PreprocessHook,
+    PostprocessHook,
     HookType,
     HookPriority,
     HookResult,
@@ -23,13 +24,15 @@ from .builtin import (
     PromptEnhancerHook,
     RequestPreprocessorHook,
     ContextAwareHook,
-    OfficeAIPrefixHook
+    OfficeAIPrefixHook,
+    OfficeAIPostprocessHook
 )
 
 __all__ = [
     "BaseHook",
     "PrepareHook", 
     "PreprocessHook",
+    "PostprocessHook",
     "HookType",
     "HookPriority",
     "HookResult",
@@ -42,18 +45,20 @@ __all__ = [
     "RequestPreprocessorHook",
     "ContextAwareHook",
     "OfficeAIPrefixHook",
+    "OfficeAIPostprocessHook",
 ]
 
 
 def initialize_hooks():
     """Initialize and register built-in hooks."""
-    from .builtin import PromptEnhancerHook, RequestPreprocessorHook, ContextAwareHook, OfficeAIPrefixHook
+    from .builtin import PromptEnhancerHook, RequestPreprocessorHook, ContextAwareHook, OfficeAIPrefixHook, OfficeAIPostprocessHook
     
     # Register built-in hooks
     hook_manager.register_hook(OfficeAIPrefixHook())
     hook_manager.register_hook(PromptEnhancerHook())
     hook_manager.register_hook(RequestPreprocessorHook())
     hook_manager.register_hook(ContextAwareHook())
+    hook_manager.register_hook(OfficeAIPostprocessHook())
 
 
 # Initialize hooks when module is imported
