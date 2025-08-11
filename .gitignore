@@ -131,6 +131,16 @@ logs/
 data/
 .env.test
 
+# Development and debugging files
+debug_*.py
+test_*.py
+*_temp.*
+curl_commands.txt
+coze_test_report_*.json
+
+# IDE settings (keep launch.json and tasks.json but ignore user settings)
+.vscode/settings.json
+
 # macOS
 .DS_Store
 .DS_Store?

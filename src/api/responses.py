@@ -1,5 +1,6 @@
-from fastapi.responses import JSONResponse
 import orjson
+from fastapi.responses import JSONResponse
+
 
 class ORJSONResponse(JSONResponse):
     def render(self, content: any) -> bytes:

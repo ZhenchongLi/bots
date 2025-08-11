@@ -10,27 +10,27 @@ This module provides a flexible hooks system that allows for:
 
 from .base import (
     BaseHook,
-    PrepareHook,
-    PreprocessHook,
-    PostprocessHook,
-    HookType,
+    HookContext,
     HookPriority,
     HookResult,
-    HookContext
+    HookType,
+    PostprocessHook,
+    PrepareHook,
+    PreprocessHook,
 )
-from .manager import hook_manager
-from .config import hooks_config, HookConfig, HooksConfig
 from .builtin import (
+    ContextAwareHook,
+    OfficeAIPostprocessHook,
+    OfficeAIPrefixHook,
     PromptEnhancerHook,
     RequestPreprocessorHook,
-    ContextAwareHook,
-    OfficeAIPrefixHook,
-    OfficeAIPostprocessHook
 )
+from .config import HookConfig, HooksConfig, hooks_config
+from .manager import hook_manager
 
 __all__ = [
     "BaseHook",
-    "PrepareHook", 
+    "PrepareHook",
     "PreprocessHook",
     "PostprocessHook",
     "HookType",
@@ -51,8 +51,14 @@ __all__ = [
 
 def initialize_hooks():
     """Initialize and register built-in hooks."""
-    from .builtin import PromptEnhancerHook, RequestPreprocessorHook, ContextAwareHook, OfficeAIPrefixHook, OfficeAIPostprocessHook
-    
+    from .builtin import (
+        ContextAwareHook,
+        OfficeAIPostprocessHook,
+        OfficeAIPrefixHook,
+        PromptEnhancerHook,
+        RequestPreprocessorHook,
+    )
+
     # Register built-in hooks
     hook_manager.register_hook(OfficeAIPrefixHook())
     hook_manager.register_hook(PromptEnhancerHook())

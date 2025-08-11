@@ -1,6 +1,6 @@
 # OpenAI API 统一代理服务 🚀
 
-[![Tests](https://img.shields.io/badge/tests-141%20passed-brightgreen)](./tests/)
+[![Tests](https://img.shields.io/badge/tests-260%20passed-brightgreen)](./tests/)
 [![Coverage](https://img.shields.io/badge/coverage-80%25%2B-brightgreen)](./htmlcov/index.html)
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.104%2B-009688)](https://fastapi.tiangolo.com/)
@@ -26,7 +26,7 @@
 - **🔐 隐私保护**: 自动过滤敏感信息，保护 API 密钥和用户数据
 
 ### 🛡️ 生产特性
-- **✅ 高质量**: 80%+ 测试覆盖率，141 个测试用例，零警告代码
+- **✅ 高质量**: 80%+ 测试覆盖率，260 个测试用例，零警告代码
 - **🐳 容器化**: 完整的 Docker 支持，一键部署
 - **🔧 易配置**: 环境变量配置，支持多环境部署
 - **📦 开箱即用**: 零配置启动，自动环境隔离

@@ -1,19 +1,20 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-import uvicorn
 from contextlib import asynccontextmanager
 
-from src.config.settings import settings
-from src.api.proxy import router as proxy_router
-from src.api.openai_api import router as openai_router
+import uvicorn
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
 from src.api.auth_api import router as auth_router
 from src.api.conversation_api import router as conversation_router
 from src.api.hooks_api import router as hooks_router
-from src.log_config.middleware import LoggingMiddleware
-from src.log_config.config import configure_logging
+from src.api.openai_api import router as openai_router
+from src.api.proxy import router as proxy_router
 from src.api.responses import ORJSONResponse
-from src.database.connection import init_db
 from src.auth.client_auth import api_key_manager
+from src.config.settings import settings
+from src.database.connection import init_db
+from src.log_config.config import configure_logging
+from src.log_config.middleware import LoggingMiddleware
 
 
 @asynccontextmanager
@@ -21,15 +22,15 @@ async def lifespan(app: FastAPI):
     # Startup
     configure_logging()
     await init_db()
-    
+
     # Load API keys from database after database is initialized
     await api_key_manager._load_default_keys()
-    
+
     # Display startup information
-    print("\n" + "="*50)
+    print("\n" + "=" * 50)
     print("🤖 OfficeAI API Proxy Server Starting")
-    print("="*50)
-    
+    print("=" * 50)
+
     if settings.enable_client_auth:
         default_admin_key = api_key_manager.get_default_admin_key()
         print(f"🔑 Default Admin API Key: {default_admin_key}")
@@ -37,11 +38,11 @@ async def lifespan(app: FastAPI):
         print("⚠️  Remember to create new admin keys and revoke this default key in production!")
     else:
         print("⚠️  Client authentication is DISABLED")
-    
+
     print(f"🌐 Server will start on http://{settings.host}:{settings.port}")
     print(f"📚 API Documentation: http://{settings.host}:{settings.port}/docs")
-    print("="*50 + "\n")
-    
+    print("=" * 50 + "\n")
+
     yield
     # Shutdown
     pass
@@ -57,7 +58,7 @@ def create_app() -> FastAPI:
     )
 
     app.add_middleware(LoggingMiddleware)
-    
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],  # Configure this properly in production
